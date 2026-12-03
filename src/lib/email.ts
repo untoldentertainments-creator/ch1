@@ -10,15 +10,27 @@ interface EmailResult {
   details?: string
 }
 
+function escapeHtml(str: string | number | undefined): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function getBuyerEmailHtml(booking: BookingRecord): string {
-  const passLabel = getPassOption(booking.passType).shortName
+  const passLabel = escapeHtml(getPassOption(booking.passType).shortName)
+  const safeName = escapeHtml(booking.name)
+  const safeEmail = escapeHtml(booking.email)
+  const safePassId = escapeHtml(booking.passId)
   const isInReview = booking.status === 'in_review'
   const heading = isInReview ? 'Pay on UPI, then we lock it in' : 'Your pass is confirmed'
   const intro = isInReview
-    ? `${booking.name}, we're holding ${booking.quantity} × ${passLabel}. We're verifying your UPI payment screenshot. Your pass with barcode is attached below.`
-    : `${booking.name}, your ${booking.quantity} × ${passLabel} pass is confirmed for LAUGH TALE. Your official pass with barcode is attached — present it at the main entrance gate.`
+    ? `${safeName}, we're holding ${booking.quantity} × ${passLabel}. We're verifying your UPI payment screenshot. Your pass with barcode is attached below.`
+    : `${safeName}, your ${booking.quantity} × ${passLabel} pass is confirmed for LAUGH TALE. Your official pass with barcode is attached — present it at the main entrance gate.`
   const statusText = isInReview ? "In review · we'll confirm shortly" : 'Confirmed · ready for entry'
-  const spacedRef = booking.passId.split('').join(' ')
+  const spacedRef = escapeHtml(booking.passId.split('').join(' '))
 
   return `
 <!DOCTYPE html>
@@ -137,12 +149,20 @@ function getBuyerEmailHtml(booking: BookingRecord): string {
 }
 
 function getOrganizerEmailHtml(booking: BookingRecord, hasScreenshot: boolean = false): string {
+  const safeName = escapeHtml(booking.name)
+  const safeEmail = escapeHtml(booking.email)
+  const safePhone = escapeHtml(booking.phone)
+  const safePassId = escapeHtml(booking.passId)
+  const safePaymentId = escapeHtml(booking.paymentId)
+  const safeUtr = escapeHtml(booking.utrNumber)
+  const safePromo = escapeHtml(booking.promoCode)
+  const safePassName = escapeHtml(getPassOption(booking.passType).shortName)
   return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>New Ticket Sold: ${booking.name}</title>
+  <title>New Ticket Sold: ${safeName}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #040509; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #e2e8f0;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #040509; padding: 36px 16px;">
@@ -155,12 +175,12 @@ function getOrganizerEmailHtml(booking: BookingRecord, hasScreenshot: boolean = 
                 UNTOLD · NEW BOOKING
               </div>
               <h2 style="margin: 10px 0 18px; font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-weight: 400; color: #ffffff;">
-                ${booking.name} (${booking.quantity} × ${getPassOption(booking.passType).shortName})
+                ${safeName} (${booking.quantity} × ${safePassName})
               </h2>
 
               <div style="background-color: #0f1715; border: 1px solid #1f332c; border-radius: 10px; padding: 14px 18px; text-align: center; margin-bottom: 22px;">
                 <div style="font-family: monospace; font-size: 18px; letter-spacing: 0.2em; color: #fbbf24; font-weight: 600;">
-                  ${booking.passId}
+                  ${safePassId}
                 </div>
               </div>
 
@@ -171,11 +191,11 @@ function getOrganizerEmailHtml(booking: BookingRecord, hasScreenshot: boolean = 
                 </tr>
                 <tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">EMAIL</td>
-                  <td align="right"><a href="mailto:${booking.email}" style="color: #fbbf24; text-decoration: none;">${booking.email}</a></td>
+                  <td align="right"><a href="mailto:${safeEmail}" style="color: #fbbf24; text-decoration: none;">${safeEmail}</a></td>
                 </tr>
                 <tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">WHATSAPP</td>
-                  <td align="right"><a href="https://wa.me/${booking.phone.replace(/[^0-9]/g, '')}" style="color: #34d399; text-decoration: none;">${booking.phone}</a></td>
+                  <td align="right"><a href="https://wa.me/${booking.phone.replace(/[^0-9]/g, '')}" style="color: #34d399; text-decoration: none;">${safePhone}</a></td>
                 </tr>
                 <tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">QUANTITY</td>
@@ -189,19 +209,19 @@ function getOrganizerEmailHtml(booking: BookingRecord, hasScreenshot: boolean = 
                   booking.promoCode
                     ? `<tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">PROMO CODE</td>
-                  <td align="right" style="color: #34d399; font-family: monospace; font-size: 12px; font-weight: 600;">${booking.promoCode} (${booking.discountPercent}% OFF)</td>
+                  <td align="right" style="color: #34d399; font-family: monospace; font-size: 12px; font-weight: 600;">${safePromo} (${booking.discountPercent}% OFF)</td>
                 </tr>`
                     : ''
                 }
                 <tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">PAYMENT ID</td>
-                  <td align="right" style="color: #94a3b8; font-family: monospace; font-size: 12px;">${booking.paymentId}</td>
+                  <td align="right" style="color: #94a3b8; font-family: monospace; font-size: 12px;">${safePaymentId}</td>
                 </tr>
                 ${
                   booking.utrNumber
                     ? `<tr>
                   <td style="color: #64748b; font-family: monospace; font-size: 11px; text-transform: uppercase;">UTR NUMBER</td>
-                  <td align="right" style="color: #fbbf24; font-family: monospace; font-size: 12px; font-weight: 600;">${booking.utrNumber}</td>
+                  <td align="right" style="color: #fbbf24; font-family: monospace; font-size: 12px; font-weight: 600;">${safeUtr}</td>
                 </tr>`
                     : ''
                 }
