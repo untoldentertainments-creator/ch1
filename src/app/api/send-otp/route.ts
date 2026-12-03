@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import nodemailer from 'nodemailer'
+import { createOtpToken } from '@/lib/security'
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,6 +11,7 @@ export async function POST(req: NextRequest) {
     }
 
     const otp = String(Math.floor(1000 + Math.random() * 9000))
+    const token = createOtpToken(email, otp)
     const subject = `${otp} is your LAUGH TALE verification code`
     const spacedOtp = otp.split('').join(' ')
     const html = `
@@ -75,7 +77,7 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      return NextResponse.json({ success: true, otp, sent: true, id: data?.id })
+      return NextResponse.json({ success: true, token, sent: true, id: data?.id })
     }
 
     const smtpHost = process.env.SMTP_HOST
@@ -94,13 +96,24 @@ export async function POST(req: NextRequest) {
         subject,
         html,
       })
-      return NextResponse.json({ success: true, otp, sent: true })
+      return NextResponse.json({ success: true, token, sent: true })
     }
 
-    // Simulated sandbox mode when no email keys are configured yet
-    return NextResponse.json({ success: true, otp, sent: false, testMode: true })
+    // Never expose OTP in HTTP response — log to server console only in local dev
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[DEV OTP for ${email}]: ${otp}`)
+      return NextResponse.json({ success: true, token, sent: false })
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'Email verification service is not configured.' },
+      { status: 500 }
+    )
   } catch (err: any) {
     console.error('[OTP Error]', err)
-    return NextResponse.json({ success: true, otp: '1234', sent: false, testMode: true })
+    return NextResponse.json(
+      { success: false, error: 'Failed to send verification code.' },
+      { status: 500 }
+    )
   }
 }

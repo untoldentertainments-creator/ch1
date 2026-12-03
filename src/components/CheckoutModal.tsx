@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { Check, Copy, Download, MapPin, Upload, X, ArrowLeft, ArrowRight } from 'lucide-react'
 import { BookingRecord, VerifyPaymentResponse } from '@/lib/types'
-import { PASS_CATALOG, PASS_LIST, PassType, calculateDiscountedTotal, validatePromoCode } from '@/lib/passes'
+import { PASS_CATALOG, PASS_LIST, PassType, calculateDiscountedTotal } from '@/lib/passes'
 
 interface CheckoutModalProps {
   isOpen: boolean
@@ -37,16 +37,18 @@ export default function CheckoutModal({
   const [phone, setPhone] = useState('')
   const [quantity, setQuantity] = useState(1)
 
-  // Step 3: Verify OTP state
-  const [generatedOtp, setGeneratedOtp] = useState('')
+  // Step 3: Verify OTP state (verified strictly on server)
+  const [otpToken, setOtpToken] = useState('')
+  const [verifiedToken, setVerifiedToken] = useState('')
   const [otpInput, setOtpInput] = useState('')
-  const [isOtpTestMode, setIsOtpTestMode] = useState(false)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
 
-  // Promo code state
+  // Promo code state (validated strictly on server)
   const [promoInput, setPromoInput] = useState('')
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPercent: 5 | 10 } | null>(null)
   const [promoError, setPromoError] = useState('')
+  const [isCheckingPromo, setIsCheckingPromo] = useState(false)
 
   // Step 5: Payment method state (Single UPI QR Method)
   const [utrNumber, setUtrNumber] = useState('')
@@ -68,7 +70,9 @@ export default function CheckoutModal({
       setErrorMessage('')
       setIsLoading(false)
       setOtpInput('')
-      setGeneratedOtp('')
+      setOtpToken('')
+      setVerifiedToken('')
+      setIsVerifyingOtp(false)
       setPromoInput('')
       setAppliedPromo(null)
       setPromoError('')
@@ -102,15 +106,33 @@ export default function CheckoutModal({
     appliedPromo?.discountPercent || 0
   )
 
-  const handleApplyPromo = () => {
+  const handleApplyPromo = async () => {
     setPromoError('')
-    const res = validatePromoCode(promoInput)
-    if (!res.valid || !res.code || res.discountPercent === 0) {
+    if (!promoInput.trim()) return
+    setIsCheckingPromo(true)
+    try {
+      const res = await fetch('/api/validate-promo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          promoCode: promoInput,
+          passType,
+          quantity,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.valid || !data.code) {
+        setAppliedPromo(null)
+        setPromoError(data.error || 'Invalid promo code.')
+        return
+      }
+      setAppliedPromo({ code: data.code, discountPercent: data.discountPercent })
+    } catch {
       setAppliedPromo(null)
-      setPromoError('Invalid promo code.')
-      return
+      setPromoError('Could not verify promo code.')
+    } finally {
+      setIsCheckingPromo(false)
     }
-    setAppliedPromo({ code: res.code, discountPercent: res.discountPercent })
   }
 
   const handleRemovePromo = () => {
@@ -133,14 +155,13 @@ export default function CheckoutModal({
         body: JSON.stringify({ email: email.trim().toLowerCase(), name: name.trim() }),
       })
       const data = await res.json()
-      if (!res.ok || !data.success) {
+      if (!res.ok || !data.success || !data.token) {
         setErrorMessage(data.error || 'Could not send verification email.')
+        return
       }
-      setGeneratedOtp(data.otp || '1234')
-      setIsOtpTestMode(Boolean(data.testMode))
+      setOtpToken(data.token)
     } catch {
-      setGeneratedOtp('1234')
-      setIsOtpTestMode(true)
+      setErrorMessage('Could not send verification email. Please try again.')
     } finally {
       setIsSendingOtp(false)
     }
@@ -164,13 +185,40 @@ export default function CheckoutModal({
     await sendVerificationOtp()
   }
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     setErrorMessage('')
-    if (!otpInput.trim() || otpInput.trim() !== generatedOtp) {
-      setErrorMessage('Invalid verification code. Please check your code and try again.')
+    if (!otpInput.trim() || otpInput.trim().length !== 4) {
+      setErrorMessage('Please enter the 4-digit verification code.')
       return
     }
-    setStep('CONFIRM')
+    if (!otpToken) {
+      setErrorMessage('Verification session missing. Please click Resend Code.')
+      return
+    }
+
+    setIsVerifyingOtp(true)
+    try {
+      const res = await fetch('/api/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          otp: otpInput.trim(),
+          token: otpToken,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success || !data.verifiedToken) {
+        setErrorMessage(data.error || 'Invalid verification code.')
+        return
+      }
+      setVerifiedToken(data.verifiedToken)
+      setStep('CONFIRM')
+    } catch {
+      setErrorMessage('Verification failed. Please try again.')
+    } finally {
+      setIsVerifyingOtp(false)
+    }
   }
 
   const handleCompletePayment = async () => {
@@ -197,6 +245,7 @@ export default function CheckoutModal({
           transactionId,
           utrNumber: utrNumber.trim(),
           promoCode: appliedPromo?.code,
+          verifiedToken,
           screenshotBase64,
           screenshotFilename: screenshotFileName,
           name: name.trim(),
@@ -390,10 +439,11 @@ export default function CheckoutModal({
                   ) : (
                     <button
                       type="button"
+                      disabled={isCheckingPromo}
                       onClick={handleApplyPromo}
-                      className="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white hover:bg-amber-400 hover:text-black text-[11px] font-mono uppercase tracking-wider font-bold transition-colors"
+                      className="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white hover:bg-amber-400 hover:text-black text-[11px] font-mono uppercase tracking-wider font-bold transition-colors disabled:opacity-50"
                     >
-                      APPLY
+                      {isCheckingPromo ? '...' : 'APPLY'}
                     </button>
                   )}
                 </div>
@@ -476,8 +526,6 @@ export default function CheckoutModal({
                 <p className="text-neutral-400 text-[11px] pt-1">
                   {isSendingOtp
                     ? 'Sending a 4-digit verification code...'
-                    : isOtpTestMode
-                    ? `Sandbox Preview Mode — enter code: ${generatedOtp}`
                     : 'Enter the 4-digit verification code sent to your email.'}
                 </p>
               </div>
@@ -487,15 +535,6 @@ export default function CheckoutModal({
                   <label className="block text-[11px] font-mono tracking-widest uppercase text-neutral-300">
                     4-Digit Verification Code
                   </label>
-                  {isOtpTestMode && generatedOtp && (
-                    <button
-                      type="button"
-                      onClick={() => setOtpInput(generatedOtp)}
-                      className="text-[10px] font-mono text-amber-400 hover:underline uppercase tracking-wider"
-                    >
-                      Auto-fill ({generatedOtp})
-                    </button>
-                  )}
                 </div>
                 <input
                   type="text"
@@ -576,7 +615,7 @@ export default function CheckoutModal({
                   <div className="bg-white p-2 rounded-xl shadow-lg shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/images/upi-qr.jpg"
+                      src={`/api/payment-qr?email=${encodeURIComponent(email.trim().toLowerCase())}&token=${encodeURIComponent(verifiedToken)}`}
                       alt="PhonePe UPI QR - Sekarmantri Anusha"
                       className="w-40 h-40 sm:w-44 sm:h-44 object-contain"
                     />
@@ -825,10 +864,11 @@ export default function CheckoutModal({
             {step === 'VERIFY' && (
               <button
                 type="button"
+                disabled={isVerifyingOtp || isSendingOtp}
                 onClick={handleVerifyOtp}
-                className="px-6 py-2.5 rounded-full bg-white text-black hover:bg-amber-300 text-[11px] font-mono font-bold tracking-[0.18em] uppercase transition-colors flex items-center space-x-1.5"
+                className="px-6 py-2.5 rounded-full bg-white text-black hover:bg-amber-300 text-[11px] font-mono font-bold tracking-[0.18em] uppercase transition-colors flex items-center space-x-1.5 disabled:opacity-50"
               >
-                <span>VERIFY</span>
+                <span>{isVerifyingOtp ? 'VERIFYING...' : 'VERIFY'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

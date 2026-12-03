@@ -47,6 +47,7 @@ export interface VerifyPaymentRequest {
   paymentId?: string
   utrNumber?: string
   promoCode?: string
+  verifiedToken?: string
   screenshotBase64?: string
   screenshotFilename?: string
   name: string

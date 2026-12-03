@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { checkPhonePeStatus, generatePassId, getPhonePeConfig } from '@/lib/phonepe'
-import { calculateDiscountedTotal, getPassOption, validatePromoCode } from '@/lib/passes'
+import { calculateDiscountedTotal, getPassOption } from '@/lib/passes'
+import { validatePromoCode } from '@/lib/promos.server'
+import { verifySessionToken } from '@/lib/security'
 import { removePendingOrder, saveBooking } from '@/lib/storage'
 import { sendDualBookingEmails } from '@/lib/email'
 import { BookingRecord, VerifyPaymentRequest, VerifyPaymentResponse } from '@/lib/types'
@@ -13,6 +15,7 @@ export async function POST(req: NextRequest) {
       paymentId,
       utrNumber,
       promoCode,
+      verifiedToken,
       screenshotBase64,
       screenshotFilename,
       name,
@@ -31,11 +34,19 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (paymentMethod === 'upi_screenshot' && (!utrNumber || utrNumber.trim().length < 6)) {
-      return NextResponse.json<VerifyPaymentResponse>(
-        { success: false, error: 'A valid UTR / Transaction Reference Number is required.' },
-        { status: 400 }
-      )
+    if (paymentMethod === 'upi_screenshot') {
+      if (!verifySessionToken(email, verifiedToken)) {
+        return NextResponse.json<VerifyPaymentResponse>(
+          { success: false, error: 'Email verification expired or missing. Please verify your email again.' },
+          { status: 401 }
+        )
+      }
+      if (!utrNumber || utrNumber.trim().length < 6) {
+        return NextResponse.json<VerifyPaymentResponse>(
+          { success: false, error: 'A valid UTR / Transaction Reference Number is required.' },
+          { status: 400 }
+        )
+      }
     }
 
     const phonePeConfig = getPhonePeConfig()
