@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyOtpToken } from '@/lib/security'
+import { checkRateLimit, verifyOtpToken } from '@/lib/security'
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,6 +9,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Email, verification code, and session token are required.' },
         { status: 400 }
+      )
+    }
+
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const rl = checkRateLimit(`verify-otp:${ip}:${String(email).toLowerCase().trim()}`, 8, 10 * 60 * 1000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many attempts. Try again in ${rl.retryAfterSec}s.` },
+        { status: 429 }
       )
     }
 

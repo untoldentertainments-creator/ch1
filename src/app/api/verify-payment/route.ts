@@ -70,7 +70,8 @@ export async function POST(req: NextRequest) {
     // Generate unique Pass ID (LT-XXXX-XXXX) and enforce server-side promo calculation
     const passId = generatePassId()
     const selectedPass = getPassOption(passType)
-    const qty = Number(quantity) || 1
+    const parsedQty = Math.floor(Number(quantity) || 1)
+    const qty = Math.max(1, Math.min(10, parsedQty))
     const promoCheck = validatePromoCode(promoCode)
     const finalAmount = calculateDiscountedTotal(
       selectedPass.price,

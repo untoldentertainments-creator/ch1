@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import nodemailer from 'nodemailer'
-import { createOtpToken } from '@/lib/security'
+import { checkRateLimit, createOtpToken } from '@/lib/security'
 
 export async function POST(req: NextRequest) {
   try {
     const { email, name } = await req.json()
     if (!email || !email.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid email is required.' }, { status: 400 })
+    }
+
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const rl = checkRateLimit(`send-otp:${ip}:${String(email).toLowerCase().trim()}`, 5, 10 * 60 * 1000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many code requests. Please wait ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      )
     }
 
     const otp = String(Math.floor(1000 + Math.random() * 9000))

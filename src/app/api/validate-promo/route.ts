@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { calculateDiscountedTotal, getPassOption } from '@/lib/passes'
 import { validatePromoCode } from '@/lib/promos.server'
+import { checkRateLimit } from '@/lib/security'
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const rl = checkRateLimit(`promo:${ip}`, 15, 5 * 60 * 1000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { valid: false, error: `Too many promo attempts. Try again in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      )
+    }
+
     const { promoCode, passType, quantity } = await req.json()
     const selectedPass = getPassOption(passType)
     const qty = Math.max(1, Math.min(10, Number(quantity) || 1))
