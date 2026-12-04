@@ -94,7 +94,7 @@ export default async function TicketPage({ params }: TicketPageProps) {
                 <div>
                   <div className="text-[9px] tracking-[0.2em] text-neutral-400 uppercase">TOTAL</div>
                   <div className="text-xs text-white font-semibold mt-0.5">
-                    ₹{booking?.amount || 549}
+                    ₹{booking?.amount || 499}
                   </div>
                 </div>
               </div>

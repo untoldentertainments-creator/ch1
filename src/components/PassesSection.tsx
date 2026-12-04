@@ -77,6 +77,11 @@ export default function PassesSection({ onOpenCheckout }: PassesSectionProps) {
                       {pass.name}
                     </h3>
                     <div className="flex items-baseline space-x-2 mt-2">
+                      {pass.originalPrice && (
+                        <span className="text-xl font-cinzel text-neutral-500 line-through">
+                          ₹{pass.originalPrice}
+                        </span>
+                      )}
                       <span className="text-4xl font-cinzel font-extrabold text-amber-300">
                         ₹{pass.price}
                       </span>

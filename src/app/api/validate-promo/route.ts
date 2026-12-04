@@ -18,6 +18,13 @@ export async function POST(req: NextRequest) {
     const selectedPass = getPassOption(passType)
     const qty = Math.max(1, Math.min(10, Number(quantity) || 1))
 
+    if (!selectedPass.promoAllowed) {
+      return NextResponse.json(
+        { valid: false, error: 'Promo codes are not applicable on OTAKU PASS (10% special offer already applied).' },
+        { status: 400 }
+      )
+    }
+
     const result = validatePromoCode(promoCode)
     if (!result.valid || !result.code) {
       return NextResponse.json(

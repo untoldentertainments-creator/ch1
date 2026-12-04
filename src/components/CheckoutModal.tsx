@@ -358,7 +358,14 @@ export default function CheckoutModal({
                     <button
                       key={option.id}
                       type="button"
-                      onClick={() => setPassType(option.id)}
+                      onClick={() => {
+                        setPassType(option.id)
+                        if (!option.promoAllowed) {
+                          setAppliedPromo(null)
+                          setPromoInput('')
+                          setPromoError('')
+                        }
+                      }}
                       className={`w-full text-left p-4 rounded-xl border transition-all flex items-center justify-between ${
                         isSelected
                           ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-400/10'
@@ -376,7 +383,12 @@ export default function CheckoutModal({
                         </div>
                         <p className="text-[11px] text-neutral-300 mt-1">{option.subtitle}</p>
                       </div>
-                      <div className="text-right shrink-0 ml-4">
+                      <div className="text-right shrink-0 ml-4 flex items-baseline space-x-2">
+                        {option.originalPrice && (
+                          <span className="text-xs font-cinzel text-neutral-500 line-through">
+                            ₹{option.originalPrice}
+                          </span>
+                        )}
                         <div className="text-lg sm:text-xl font-cinzel font-bold text-amber-300">
                           ₹{option.price}
                         </div>
@@ -414,48 +426,50 @@ export default function CheckoutModal({
                 </div>
               </div>
 
-              {/* Promo Code Input */}
-              <div className="p-3.5 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="text"
-                    placeholder="Have a promo code?"
-                    value={promoInput}
-                    disabled={Boolean(appliedPromo)}
-                    onChange={(e) => {
-                      setPromoInput(e.target.value)
-                      setPromoError('')
-                    }}
-                    className="flex-1 px-3 py-2 rounded-lg bg-black/60 border border-white/15 text-white placeholder-neutral-500 text-xs font-mono focus:outline-none focus:border-amber-400 disabled:opacity-60"
-                  />
-                  {appliedPromo ? (
-                    <button
-                      type="button"
-                      onClick={handleRemovePromo}
-                      className="px-4 py-2 rounded-lg border border-red-400/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 text-[11px] font-mono uppercase tracking-wider font-bold"
-                    >
-                      REMOVE
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isCheckingPromo}
-                      onClick={handleApplyPromo}
-                      className="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white hover:bg-amber-400 hover:text-black text-[11px] font-mono uppercase tracking-wider font-bold transition-colors disabled:opacity-50"
-                    >
-                      {isCheckingPromo ? '...' : 'APPLY'}
-                    </button>
+              {/* Promo Code Input (Only for passes where promo is allowed) */}
+              {selectedPass.promoAllowed && (
+                <div className="p-3.5 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="text"
+                      placeholder="Have a promo code?"
+                      value={promoInput}
+                      disabled={Boolean(appliedPromo)}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value)
+                        setPromoError('')
+                      }}
+                      className="flex-1 px-3 py-2 rounded-lg bg-black/60 border border-white/15 text-white placeholder-neutral-500 text-xs font-mono focus:outline-none focus:border-amber-400 disabled:opacity-60"
+                    />
+                    {appliedPromo ? (
+                      <button
+                        type="button"
+                        onClick={handleRemovePromo}
+                        className="px-4 py-2 rounded-lg border border-red-400/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 text-[11px] font-mono uppercase tracking-wider font-bold"
+                      >
+                        REMOVE
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isCheckingPromo}
+                        onClick={handleApplyPromo}
+                        className="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white hover:bg-amber-400 hover:text-black text-[11px] font-mono uppercase tracking-wider font-bold transition-colors disabled:opacity-50"
+                      >
+                        {isCheckingPromo ? '...' : 'APPLY'}
+                      </button>
+                    )}
+                  </div>
+                  {promoError && (
+                    <p className="text-[11px] font-mono text-red-400">{promoError}</p>
+                  )}
+                  {appliedPromo && (
+                    <p className="text-[11px] font-mono text-emerald-400 font-semibold">
+                      ✓ Promo applied: {appliedPromo.code} ({appliedPromo.discountPercent}% OFF)
+                    </p>
                   )}
                 </div>
-                {promoError && (
-                  <p className="text-[11px] font-mono text-red-400">{promoError}</p>
-                )}
-                {appliedPromo && (
-                  <p className="text-[11px] font-mono text-emerald-400 font-semibold">
-                    ✓ Promo applied: {appliedPromo.code} ({appliedPromo.discountPercent}% OFF)
-                  </p>
-                )}
-              </div>
+              )}
 
               <div className="p-4 rounded-xl bg-black/50 border border-white/10 flex items-center justify-between font-mono text-xs">
                 <span className="text-neutral-300 uppercase tracking-wider">

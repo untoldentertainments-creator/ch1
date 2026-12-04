@@ -6,6 +6,8 @@ export interface PassOption {
   shortName: string
   subtitle: string
   price: number
+  originalPrice?: number
+  promoAllowed: boolean
   admits: string
   templateFile: string
   badge: string
@@ -17,10 +19,12 @@ export const PASS_CATALOG: Record<PassType, PassOption> = {
     name: 'OTAKU PASS',
     shortName: 'OTAKU PASS',
     subtitle: 'Solo General Admission · 1 Person',
-    price: 549,
+    price: 499,
+    originalPrice: 549,
+    promoAllowed: false,
     admits: '1 Person',
     templateFile: 'otaku.jpg',
-    badge: 'SOLO · GENERAL',
+    badge: 'SPECIAL OFFER · 10% OFF',
   },
   TWINFLAME: {
     id: 'TWINFLAME',
@@ -28,6 +32,7 @@ export const PASS_CATALOG: Record<PassType, PassOption> = {
     shortName: 'TWINFLAME (DUO)',
     subtitle: 'Couple / Bestie Duo Pass · 2 People',
     price: 1049,
+    promoAllowed: true,
     admits: '2 People',
     templateFile: 'twinflame.jpg',
     badge: 'DUO · SAVE ₹49',
@@ -38,6 +43,7 @@ export const PASS_CATALOG: Record<PassType, PassOption> = {
     shortName: 'STRAW HATS (5 + 1 FREE)',
     subtitle: 'Squad Pack · 6 People Total',
     price: 2799,
+    promoAllowed: true,
     admits: '6 People (5 + 1 Free)',
     templateFile: 'strawhats.jpg',
     badge: 'SQUAD · 1 FREE',

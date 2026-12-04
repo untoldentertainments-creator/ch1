@@ -90,7 +90,9 @@ export async function POST(req: NextRequest) {
     const selectedPass = getPassOption(passType)
     const parsedQty = Math.floor(Number(quantity) || 1)
     const qty = Math.max(1, Math.min(10, parsedQty))
-    const promoCheck = validatePromoCode(promoCode)
+    const promoCheck = selectedPass.promoAllowed
+      ? validatePromoCode(promoCode)
+      : { valid: false, code: undefined, discountPercent: 0 as const }
     const finalAmount = calculateDiscountedTotal(
       selectedPass.price,
       qty,

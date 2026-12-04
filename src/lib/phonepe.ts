@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 
-export const TICKET_PRICE = 549 // in INR
+export const TICKET_PRICE = 499 // in INR
 
 export interface PhonePeConfig {
   merchantId: string
